@@ -1,0 +1,38 @@
+# =============================================================================
+# TAlice Persona Roleplay RL Training — Dependencies
+# Minimum versions tested with biomemory framework
+# =============================================================================
+
+# Core DL
+torch>=2.4.0
+transformers>=4.46.0
+accelerate>=0.34.0
+peft>=0.13.0
+bitsandbytes>=0.44.0
+datasets>=3.0.0
+
+# DeepSpeed (multi-GPU)
+deepspeed>=0.15.0
+
+# RL utilities
+trl>=0.11.0
+
+# Configuration & monitoring
+pyyaml>=6.0
+tqdm>=4.66.0
+
+# Optional: external logging
+# wandb>=0.18.0
+# tensorboard>=2.18.0
+
+# Visualization
+matplotlib>=3.9.0
+seaborn>=0.13.0
+
+# Data
+numpy>=1.26.0
+pandas>=2.2.0
+openpyxl>=3.1.0
+
+# Tokenization & text processing
+sentencepiece>=0.2.0

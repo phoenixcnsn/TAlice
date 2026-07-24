@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -m json.tool)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('Keys:', list\\(d.keys\\(\\)\\)\\); print\\('source:', d.get\\('source'\\)\\); print\\('character:', d.get\\('character'\\)\\); print\\('prompt_len:', len\\(d.get\\('prompt',''\\)\\)\\); print\\('answer_len:', len\\(d.get\\('answer',''\\)\\)\\)\")",
+      "Bash(python3 *)"
+    ]
+  }
+}

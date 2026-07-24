@@ -1,0 +1,146 @@
+# =============================================================================
+# TAlice Persona Roleplay RL Training Configuration
+# Model: Qwen3-4B + LoRA + GRPO / Dual GPU (DeepSpeed ZeRO-2)
+#
+# Usage:
+#   Single GPU:  bash scripts/train_single_gpu.sh
+#   Dual GPU:    bash scripts/train_dual_gpu.sh
+# =============================================================================
+
+# --- Model Configuration ---
+model:
+  name: "Qwen/Qwen3-4B"
+  dtype: "bfloat16"
+  max_seq_length: 2048               # persona prompts are < 1500 tokens
+  use_flash_attention: false          # set true if flash-attn is installed
+  trust_remote_code: true
+
+  # LoRA — parameter-efficient fine-tuning (fits 4B on 2×24GB GPUs)
+  lora:
+    enabled: true
+    r: 64
+    alpha: 128
+    dropout: 0.05
+    target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+  # Quantization — disabled for 4B (fits in bf16 with LoRA on dual GPU)
+  quantization:
+    enabled: false
+    load_in_4bit: true
+    bnb_4bit_compute_dtype: "bfloat16"
+    bnb_4bit_use_double_quant: true
+    bnb_4bit_quant_type: "nf4"
+
+  gradient_checkpointing: true
+
+# --- Reinforcement Learning Configuration ---
+rl:
+  algorithm: "grpo"
+
+  # GRPO-specific — tuned for persona dialogue (short responses)
+  grpo:
+    group_size: 8                    # K completions per prompt
+    clip_epsilon: 0.2                # PPO clip range
+    kl_coef: 0.02                    # KL divergence penalty
+    gamma: 0.99
+    lam: 0.95
+    entropy_coef: 0.01               # entropy bonus for exploration
+    max_grad_norm: 1.0
+    normalize_advantage: true
+    use_vllm: false
+
+  # Dr.GRPO-specific (optional, for advanced training)
+  dr_grpo:
+    group_size: 8
+    clip_epsilon: 0.2
+    kl_coef_init: 0.02
+    kl_coef_min: 0.001
+    kl_coef_max: 0.1
+    gamma: 0.99
+    lam: 0.95
+    entropy_coef: 0.02
+    max_grad_norm: 1.0
+    dynamic_reward_norm: true
+    reward_std_threshold: 0.1
+    adaptive_kl: true
+    dr_alpha: 0.8
+
+# --- Optimizer Configuration ---
+optimizer:
+  name: "adamw"
+  learning_rate: 2.0e-5              # LoRA LR, conservative for stable RL
+  lr_scheduler: "cosine"
+  warmup_steps: 50                   # shorter warmup for small dataset (776 samples)
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  epsilon: 1.0e-8
+
+# --- Training Configuration ---
+training:
+  num_epochs: 5                      # more epochs for small dataset
+  per_device_batch_size: 2           # 2 prompts × K=8 → 16 completions per GPU
+  gradient_accumulation_steps: 4     # effective batch = 2 × 2GPUs × 4 = 16
+  max_steps: -1                      # -1 = use num_epochs
+  seed: 42
+
+  mixed_precision: "bf16"
+
+  # Generation config for persona dialogue rollouts
+  generation:
+    temperature: 1.0                 # high temperature for exploration
+    top_p: 0.95
+    top_k: 50
+    max_new_tokens: 128              # persona responses are short (typically 5-80 chars)
+    do_sample: true
+    repetition_penalty: 1.05
+
+# --- Monitoring & Logging ---
+monitoring:
+  log_interval: 1                    # log every step (small dataset → frequent)
+  eval_interval: 25                  # evaluate every 25 steps
+  save_interval: 100                 # save checkpoint every 100 steps
+  log_grad_norm: true
+  log_learning_rate: true
+  log_accuracy: true
+  log_kl_divergence: true
+  log_parameter_norm: true
+
+  use_wandb: false
+  wandb_project: "talice-persona-rl"
+  wandb_run_name: null
+
+  use_tensorboard: true
+  tensorboard_dir: "./outputs/tensorboard"
+
+# --- Data Configuration ---
+data:
+  train_file: "./docs/dataset/train.jsonl"
+  train_files:
+    - "./docs/dataset/firefly/train.jsonl"
+    - "./docs/dataset/alysia/train.jsonl"
+  eval_file: "./docs/dataset/eval.jsonl"
+  eval_files: []
+  prompt_template: "persona"         # passthrough — prompts already self-contained
+  max_samples: -1
+
+# --- Reward Configuration (Persona Roleplay) ---
+reward:
+  style_weight: 1.0                  # how close to character's speech style
+  consistency_weight: 0.5            # staying in-character (penalize AI-speak)
+  quality_weight: 0.3                # naturalness, appropriate length
+  use_length_penalty: true
+  use_repetition_penalty: true
+
+# --- DeepSpeed (dual GPU) ---
+deepspeed:
+  enabled: false                     # use --deepspeed flag or launch script
+  config_file: "./config/ds_config_zero2.json"
+
+# --- Output ---
+output:
+  checkpoint_dir: "./outputs/checkpoints"
+  log_dir: "./outputs/logs"
+  plot_dir: "./outputs/plots"
+  save_optimizer_state: true
+  save_best_only: false
+  metric_for_best: "accuracy"
